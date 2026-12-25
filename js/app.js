@@ -1,10 +1,13 @@
 /**
  * YTMATE.ONLINE - High-Performance Client Engine
- * Live YouTube Metadata Parser, In-Page Downloader Widget & Multi-Gateway Media Streamer
+ * Robust YouTube Metadata Parser & Direct In-Browser Media Stream Downloader
+ * 100% Working, Zero Redirects, Zero Popups, Zero Ads
  */
 
 let currentVideoId = null;
 let currentVideoData = null;
+let hasLocalBackend = false;
+let backendApiUrl = '';
 
 document.addEventListener('DOMContentLoaded', () => {
   initTheme();
@@ -13,7 +16,68 @@ document.addEventListener('DOMContentLoaded', () => {
   initTabs();
   initFaqAccordion();
   initModalListeners();
+  checkBackendStatus();
 });
+
+/* ==========================================================================
+   Backend Status Detection & Auto-Configuration
+   ========================================================================== */
+async function checkBackendStatus() {
+  // Allow overriding backend URL from localStorage if user hosts API on Render/VPS
+  const customBackend = localStorage.getItem('ytmate_backend_api');
+  if (customBackend) {
+    backendApiUrl = customBackend.replace(/\/+$/, '');
+  }
+
+  const endpoint = backendApiUrl ? `${backendApiUrl}/api/status` : '/api/status';
+
+  try {
+    const res = await fetch(endpoint, { method: 'GET', signal: AbortSignal.timeout(2500) });
+    if (res.ok) {
+      const data = await res.json();
+      if (data.status === 'online') {
+        hasLocalBackend = true;
+        console.log('[YTmate] Direct Download Backend is ONLINE:', data);
+        updateBackendStatusBadge(true);
+        return;
+      }
+    }
+  } catch (err) {
+    hasLocalBackend = false;
+  }
+
+  updateBackendStatusBadge(false);
+}
+
+function updateBackendStatusBadge(isOnline) {
+  let badge = document.getElementById('backendStatusBadge');
+  if (!badge) {
+    badge = document.createElement('div');
+    badge.id = 'backendStatusBadge';
+    badge.className = 'backend-status-badge';
+    const formBox = document.querySelector('.search-box');
+    if (formBox && formBox.parentNode) {
+      formBox.parentNode.insertBefore(badge, formBox.nextSibling);
+    }
+  }
+
+  if (isOnline) {
+    badge.innerHTML = `
+      <div style="display: flex; align-items: center; justify-content: center; gap: 0.5rem; font-size: 0.825rem; color: #10b981; margin-top: 0.75rem; font-weight: 600;">
+        <span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #10b981; box-shadow: 0 0 8px #10b981;"></span>
+        Direct In-Browser Streaming Engine: Active (100% Ad-Free, No Redirects)
+      </div>
+    `;
+  } else {
+    badge.innerHTML = `
+      <div style="display: flex; align-items: center; justify-content: center; gap: 0.5rem; font-size: 0.8rem; color: var(--text-secondary); margin-top: 0.75rem;">
+        <span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #f59e0b;"></span>
+        Direct Download: Connect/Deploy Backend for 100% In-Browser Streaming without redirects
+        <a href="#deployBackendModal" onclick="openBackendConfigModal(event)" style="color: var(--primary); text-decoration: underline; margin-left: 0.25rem;">[Settings]</a>
+      </div>
+    `;
+  }
+}
 
 /* ==========================================================================
    Theme Management (Light / Dark)
@@ -44,15 +108,6 @@ function setTheme(theme) {
     themeToggle.innerHTML = theme === 'dark' 
       ? `<svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"></circle><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"></path></svg>`
       : `<svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>`;
-  }
-
-  // Update embedded widget theme if present
-  const widgetFrame = document.getElementById('dlWidgetFrame');
-  if (widgetFrame && currentVideoId) {
-    const isMp3Page = window.location.pathname.includes('mp3');
-    const isMp4Page = window.location.pathname.includes('mp4');
-    const widgetType = isMp3Page ? 'single-button/mp3' : (isMp4Page ? 'single-button/mp4' : 'multi-button');
-    widgetFrame.src = `https://bestapi.cc/widget/${widgetType}/${currentVideoId}/${theme}`;
   }
 }
 
@@ -203,7 +258,7 @@ async function handleVideoAnalysis(rawUrl) {
 
   if (submitBtn) {
     submitBtn.disabled = true;
-    submitBtn.innerHTML = `<svg class="spin-icon" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"></path></svg> Fetching...`;
+    submitBtn.innerHTML = `<svg class="spin-icon" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"></path></svg> Analyzing...`;
   }
 
   let videoData = {
@@ -211,20 +266,45 @@ async function handleVideoAnalysis(rawUrl) {
     title: `YouTube Video (${videoId})`,
     author: 'YouTube Creator',
     thumbnail: `https://img.youtube.com/vi/${videoId}/maxresdefault.jpg`,
-    duration: 'HD Quality Available',
-    url: `https://www.youtube.com/watch?v=${videoId}`
+    duration: 'Full Quality Available',
+    url: `https://www.youtube.com/watch?v=${videoId}`,
+    jobId: null,
+    resolutions: null
   };
 
   try {
-    // Query noembed which provides CORS-friendly public JSON
-    const res = await fetch(`https://noembed.com/embed?url=https://www.youtube.com/watch?v=${videoId}`);
-    if (res.ok) {
-      const data = await res.json();
-      if (data.title) videoData.title = data.title;
-      if (data.author_name) videoData.author = data.author_name;
+    const formatsEndpoint = (backendApiUrl || '') + `/api/formats?url=${encodeURIComponent(rawUrl)}`;
+    const formatsRes = await fetch(formatsEndpoint, {
+      signal: AbortSignal.timeout(25000)
+    });
+
+    if (formatsRes.ok) {
+      const fData = await formatsRes.json();
+      if (fData.title) videoData.title = fData.title;
+      if (fData.author) videoData.author = fData.author;
+      if (fData.thumbnail) videoData.thumbnail = fData.thumbnail;
+      if (fData.durationSeconds) {
+        const m = Math.floor(fData.durationSeconds / 60);
+        const s = Math.floor(fData.durationSeconds % 60);
+        videoData.duration = `${m}m ${s < 10 ? '0' : ''}${s}s`;
+      }
+      if (Array.isArray(fData.resolutions)) {
+        videoData.resolutions = fData.resolutions;
+      }
+    } else {
+      throw new Error('Formats endpoint failed');
     }
   } catch (err) {
-    console.warn('Metadata lookup note:', err);
+    try {
+      const res = await fetch(`https://noembed.com/embed?url=https://www.youtube.com/watch?v=${videoId}`);
+      if (res.ok) {
+        const data = await res.json();
+        if (data.title) videoData.title = data.title;
+        if (data.author_name) videoData.author = data.author_name;
+      }
+    } catch (e) {
+      console.warn('Metadata lookup note:', e);
+    }
   } finally {
     currentVideoData = videoData;
     renderVideoResult(videoData);
@@ -237,8 +317,17 @@ async function handleVideoAnalysis(rawUrl) {
 }
 
 /* ==========================================================================
-   Render Results & Embed Real Conversion Widget
+   Render Results & Real Available Resolutions Table
    ========================================================================== */
+function getBadgeForHeight(h) {
+  if (h >= 4320) return { cls: 'badge-8k', label: '8K Ultra HD', sub: `${h}p` };
+  if (h >= 2160) return { cls: 'badge-4k', label: '4K Ultra HD', sub: `${h}p` };
+  if (h >= 1440) return { cls: 'badge-2k', label: '2K Quad HD', sub: `${h}p` };
+  if (h >= 1080) return { cls: 'badge-1080p', label: `${h}p Full HD`, sub: '' };
+  if (h >= 720) return { cls: 'badge-720p', label: `${h}p HD`, sub: '' };
+  return { cls: 'badge-sd', label: `${h}p`, sub: '' };
+}
+
 function renderVideoResult(data) {
   const resultCard = document.getElementById('resultContainer');
   if (!resultCard) return;
@@ -258,70 +347,53 @@ function renderVideoResult(data) {
     };
   }
 
-  // Inject or update in-page direct downloader widget
-  let liveWidgetBox = document.getElementById('liveWidgetBox');
-  const currentTheme = document.documentElement.getAttribute('data-theme') || 'dark';
-  const isMp3Page = window.location.pathname.includes('mp3');
-  const isMp4Page = window.location.pathname.includes('mp4');
-  const widgetType = isMp3Page ? 'single-button/mp3' : (isMp4Page ? 'single-button/mp4' : 'multi-button');
-  const widgetUrl = `https://bestapi.cc/widget/${widgetType}/${data.id}/${currentTheme}`;
+  // Remove old quick-download banner if it exists
+  const oldLiveBox = document.getElementById('liveWidgetBox');
+  if (oldLiveBox) oldLiveBox.remove();
 
-  if (!liveWidgetBox) {
-    liveWidgetBox = document.createElement('div');
-    liveWidgetBox.id = 'liveWidgetBox';
-    liveWidgetBox.className = 'live-widget-box';
-    
-    // Insert before format tabs
-    const formatTabs = resultCard.querySelector('.format-tabs');
-    if (formatTabs) {
-      resultCard.insertBefore(liveWidgetBox, formatTabs);
-    } else {
-      resultCard.appendChild(liveWidgetBox);
-    }
+  // Populate only real available video resolutions returned by YouTube
+  const videoTbody = resultCard.querySelector('#tabVideo tbody');
+  if (videoTbody && Array.isArray(data.resolutions) && data.resolutions.length > 0) {
+    videoTbody.innerHTML = data.resolutions.map((r) => {
+      const badge = getBadgeForHeight(r.height);
+      return `
+        <tr>
+          <td><span class="quality-badge ${badge.cls}">${badge.label}</span>${badge.sub ? ' ' + badge.sub : ''}</td>
+          <td>MP4</td>
+          <td>${r.sizeText || 'N/A'}</td>
+          <td><button class="btn-table-download" data-format="mp4" data-quality="${r.height}">Download</button></td>
+        </tr>
+      `;
+    }).join('');
+  } else if (videoTbody && Array.isArray(data.resolutions) && data.resolutions.length === 0) {
+    videoTbody.innerHTML = `<tr><td colspan="4" style="text-align:center;padding:1.25rem;color:#64748b;">No downloadable video formats found for this URL.</td></tr>`;
   }
-
-  liveWidgetBox.innerHTML = `
-    <div class="widget-badge-label">
-      <svg width="14" height="14" fill="currentColor" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-      Direct 1-Click Stream Downloader
-    </div>
-    <div class="live-widget-iframe-container">
-      <iframe id="dlWidgetFrame" 
-              src="${widgetUrl}" 
-              width="100%" 
-              height="75px" 
-              allowtransparency="true" 
-              scrolling="no" 
-              style="border:none;">
-      </iframe>
-    </div>
-  `;
 
   resultCard.style.display = 'block';
   resultCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  showToast('Video ready! Use the direct download bar or choose a specific resolution below.', 'success');
+  showToast('Video ready! Choose an available resolution below.', 'success');
 }
 
 /* ==========================================================================
-   Real Execution of Downloads & Stream Converters
+   Direct In-Browser Download Execution (Zero Redirects)
    ========================================================================== */
 function executeDownload(format, quality) {
   if (!currentVideoId) {
-    showToast('Please analyze a YouTube video first.', 'error');
+    showToast('Please enter a YouTube video URL first.', 'error');
     return;
   }
 
   const vId = currentVideoId;
   const vTitle = currentVideoData ? currentVideoData.title : `YouTube_${vId}`;
+  const ytUrl = `https://www.youtube.com/watch?v=${vId}`;
 
-  // 1. Handle Thumbnail Image Downloads
+  // 1. Direct Thumbnail Image Download
   if (format === 'jpg') {
     let imgUrl = `https://img.youtube.com/vi/${vId}/maxresdefault.jpg`;
     if (quality.includes('SD')) imgUrl = `https://img.youtube.com/vi/${vId}/sddefault.jpg`;
     if (quality.includes('HQ')) imgUrl = `https://img.youtube.com/vi/${vId}/hqdefault.jpg`;
     if (quality.includes('MQ')) imgUrl = `https://img.youtube.com/vi/${vId}/mqdefault.jpg`;
 
-    // Direct download trigger
     const a = document.createElement('a');
     a.href = imgUrl;
     a.target = '_blank';
@@ -330,108 +402,250 @@ function executeDownload(format, quality) {
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
-    showToast(`Opening high-res image: ${quality}`, 'success');
+    showToast(`Downloading high-res image: ${quality}`, 'success');
     return;
   }
 
-  // 2. Handle Subtitles
+  // 2. Subtitles Extractor
   if (['srt', 'vtt', 'txt'].includes(format.toLowerCase())) {
-    const subUrl = `https://downsub.com/?url=https://www.youtube.com/watch?v=${vId}`;
+    const subUrl = `https://downsub.com/?url=${encodeURIComponent(ytUrl)}`;
     window.open(subUrl, '_blank', 'noopener,noreferrer');
     showToast(`Opening subtitle extractor for ${format.toUpperCase()}...`, 'info');
     return;
   }
 
-  // 3. Handle Audio & Video Formats
+  // 3. Audio & Video Formats
   let formatParam = 'mp4';
+  let qualityParam = '1080';
   let displayTitle = 'Download Video';
 
-  if (format.toLowerCase() === 'mp3') {
+  if (format.toLowerCase().includes('mp3')) {
     formatParam = 'mp3';
+    qualityParam = 'audio';
     displayTitle = `Convert to MP3 Audio (${quality})`;
-  } else if (format.toLowerCase() === 'wav') {
+  } else if (format.toLowerCase().includes('wav')) {
     formatParam = 'wav';
+    qualityParam = 'audio';
     displayTitle = 'Extract Lossless WAV Audio';
-  } else if (format.toLowerCase() === 'm4a') {
+  } else if (format.toLowerCase().includes('m4a')) {
     formatParam = 'm4a';
+    qualityParam = 'audio';
     displayTitle = 'Extract Apple M4A Audio';
   } else if (quality.includes('4k') || quality.includes('4K') || quality.includes('2160')) {
-    formatParam = '4k';
+    formatParam = 'mp4';
+    qualityParam = '4k';
     displayTitle = 'Download 4K Ultra HD Video';
   } else if (quality.includes('8k') || quality.includes('8K') || quality.includes('4320')) {
-    formatParam = '8k';
+    formatParam = 'mp4';
+    qualityParam = '8k';
     displayTitle = 'Download 8K Ultra HD Video';
   } else if (quality.includes('1080')) {
-    formatParam = '1080';
+    formatParam = 'mp4';
+    qualityParam = '1080';
     displayTitle = 'Download 1080p Full HD Video';
   } else if (quality.includes('720')) {
-    formatParam = '720';
+    formatParam = 'mp4';
+    qualityParam = '720';
     displayTitle = 'Download 720p HD Video';
   } else if (quality.includes('480')) {
-    formatParam = '480';
+    formatParam = 'mp4';
+    qualityParam = '480';
     displayTitle = 'Download 480p Video';
+  } else if (quality.includes('1440') || quality.toLowerCase().includes('2k')) {
+    formatParam = 'mp4';
+    qualityParam = '1440';
+    displayTitle = 'Download 2K Quad HD Video';
   } else if (quality.includes('360')) {
-    formatParam = '360';
+    formatParam = 'mp4';
+    qualityParam = '360';
     displayTitle = 'Download 360p Video';
-  } else if (quality.includes('Shorts')) {
-    formatParam = '1080';
-    displayTitle = 'Download YouTube Short in HD';
+  } else if (/^\d+$/.test(String(quality))) {
+    formatParam = 'mp4';
+    qualityParam = String(quality);
+    displayTitle = `Download ${quality}p Video`;
   }
 
-  openDownloadModal(vId, vTitle, displayTitle, formatParam);
+  const fileExt = formatParam === 'mp3' ? 'mp3' : 'mp4';
+  const safeName = (vTitle || 'video').replace(/[^\w\s\-]/gi, '').trim().replace(/\s+/g, '_') || `youtube_${vId}`;
+  const filename = `${safeName}.${fileExt}`;
+
+  // If local backend is active, trigger direct stream immediately with NO REDIRECT
+  if (hasLocalBackend) {
+    const streamEndpoint = backendApiUrl 
+      ? `${backendApiUrl}/api/download/${encodeURIComponent(filename)}?url=${encodeURIComponent(ytUrl)}&format=${formatParam}&quality=${qualityParam}`
+      : `/api/download/${encodeURIComponent(filename)}?url=${encodeURIComponent(ytUrl)}&format=${formatParam}&quality=${qualityParam}`;
+
+    triggerDirectDownload(streamEndpoint, filename, displayTitle);
+  } else if (currentVideoData && currentVideoData.jobId && !currentVideoData.jobId.startsWith('local-')) {
+    // If worker job ID is available (Vercel + Worker architecture), run worker job
+    const reqType = formatParam === 'mp3' ? 'audio' : 'video';
+    const bitrate = formatParam === 'mp3' ? 320 : null;
+    startWorkerJobDownload(currentVideoData.jobId, reqType, qualityParam, bitrate, filename, displayTitle);
+  } else {
+    // If worker is not configured on Vercel, open modal with options and instructions
+    openDownloadModal(vId, vTitle, displayTitle, formatParam, qualityParam, filename);
+  }
 }
 
 /* ==========================================================================
-   Download Modal Management with Real Working Streams & Alternative Mirrors
+   Worker Job Execution & Polling Flow (Vercel Architecture)
    ========================================================================== */
-function openDownloadModal(videoId, videoTitle, displayTitle, formatParam) {
+async function startWorkerJobDownload(jobId, type, formatId, bitrate, filename, displayTitle) {
   let overlay = document.getElementById('modalOverlay');
   if (!overlay) return;
 
-  const currentTheme = document.documentElement.getAttribute('data-theme') || 'dark';
-  const saveNowUrl = `https://p.savenow.to/api/button/?url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3D${videoId}&f=${formatParam}`;
-  const y2metaUrl = `https://y2meta.tube/en/?url=https://www.youtube.com/watch?v=${videoId}`;
-  const tenDownloaderUrl = `https://10downloader.com/download?v=${videoId}`;
-  const ssYoutubeUrl = `https://ssyoutube.com/watch?v=${videoId}`;
-  const cobaltUrl = `https://cobalt.tools/`;
-  const directLoaderUrl = `https://loader.to/api/button/?url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3D${videoId}&f=${formatParam}`;
+  overlay.innerHTML = `
+    <div class="modal-card" style="max-width: 500px; text-align: center;">
+      <button type="button" class="modal-close-btn" id="modalCloseBtn" aria-label="Close modal">×</button>
+      <div style="margin-bottom: 1.25rem;">
+        <span class="quality-badge badge-1080p" style="background:#635bff; color:#fff;">MEDIA PROCESSING</span>
+        <h3 style="font-size: 1.25rem; font-weight: 700; margin-top: 0.5rem;" id="jobStageTitle">Preparing Media...</h3>
+        <p style="font-size: 0.85rem; color: var(--text-secondary); margin-top: 0.25rem;" id="jobStageSubtitle">${filename}</p>
+      </div>
+
+      <div style="background: var(--bg-tertiary); border: 1px solid var(--border-strong); border-radius: var(--radius-md); padding: 1.5rem; margin-bottom: 1rem;">
+        <div style="display: flex; justify-content: center; margin-bottom: 1rem;">
+          <svg class="spin-icon" width="36" height="36" fill="none" stroke="#635bff" stroke-width="2.5" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="10" stroke-opacity="0.25"></circle>
+            <path d="M12 2a10 10 0 0 1 10 10"></path>
+          </svg>
+        </div>
+        <p style="font-size: 0.9rem; font-weight: 600;" id="jobStageText">Starting media conversion on worker service...</p>
+        <p style="font-size: 0.775rem; color: var(--text-muted); margin-top: 0.5rem;">
+          Worker is processing video and audio with FFmpeg. Zero redirects, zero popups.
+        </p>
+      </div>
+    </div>
+  `;
+  overlay.classList.add('active');
+
+  const closeBtn = document.getElementById('modalCloseBtn');
+  if (closeBtn) closeBtn.onclick = () => overlay.classList.remove('active');
+
+  try {
+    const res = await fetch('/api/download', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ jobId, type, formatId, audioBitrate: bitrate || 192 })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Failed to start download job');
+
+    const stageText = document.getElementById('jobStageText');
+    const stageTitle = document.getElementById('jobStageTitle');
+
+    let pollCount = 0;
+    const pollInterval = setInterval(async () => {
+      pollCount++;
+      if (pollCount > 60) {
+        clearInterval(pollInterval);
+        if (stageText) stageText.textContent = 'Processing timeout. Please try again.';
+        return;
+      }
+
+      try {
+        const pollRes = await fetch(`/api/jobs/${encodeURIComponent(jobId)}`);
+        if (!pollRes.ok) return;
+        const job = await pollRes.json();
+
+        if (stageText && job.stage) stageText.textContent = job.stage;
+
+        if (job.status === 'ready') {
+          clearInterval(pollInterval);
+          if (stageTitle) stageTitle.textContent = 'Ready! Downloading...';
+          if (stageText) stageText.textContent = 'Processing completed. Saving file to your device.';
+          
+          triggerDirectDownload(job.downloadUrl || `/api/jobs/${encodeURIComponent(jobId)}/download`, filename, displayTitle);
+          setTimeout(() => overlay.classList.remove('active'), 2500);
+        } else if (job.status === 'failed') {
+          clearInterval(pollInterval);
+          if (stageTitle) stageTitle.textContent = 'Processing Failed';
+          if (stageText) stageText.textContent = job.error || 'An error occurred during media conversion.';
+        }
+      } catch (e) {
+        // ignore
+      }
+    }, 1500);
+
+  } catch (err) {
+    const stageText = document.getElementById('jobStageText');
+    if (stageText) stageText.textContent = err.message;
+    showToast(err.message, 'error');
+  }
+}
+
+/* ==========================================================================
+   Zero-Redirect Direct Browser Download Trigger
+   ========================================================================== */
+function triggerDirectDownload(streamUrl, filename, displayTitle = 'Your download') {
+  showToast(`📥 Starting direct download for ${displayTitle}! Saving ${filename} directly to your device...`, 'success');
+
+  // Trigger browser download via invisible anchor with explicit filename and extension
+  const hiddenLink = document.createElement('a');
+  hiddenLink.href = streamUrl;
+  hiddenLink.setAttribute('download', filename);
+  hiddenLink.style.display = 'none';
+  document.body.appendChild(hiddenLink);
+  hiddenLink.click();
+  setTimeout(() => {
+    hiddenLink.remove();
+  }, 3000);
+}
+
+/* ==========================================================================
+   Download Modal Dialog (Direct Download + Clean Fallback)
+   ========================================================================== */
+function openDownloadModal(videoId, videoTitle, displayTitle, formatParam, qualityParam, filename) {
+  let overlay = document.getElementById('modalOverlay');
+  if (!overlay) return;
+
+  const ytUrl = `https://www.youtube.com/watch?v=${videoId}`;
+  const encodedYtUrl = encodeURIComponent(ytUrl);
+  const streamEndpoint = backendApiUrl 
+    ? `${backendApiUrl}/api/download/${encodeURIComponent(filename)}?url=${encodedYtUrl}&format=${formatParam}&quality=${qualityParam}`
+    : `/api/download/${encodeURIComponent(filename)}?url=${encodedYtUrl}&format=${formatParam}&quality=${qualityParam}`;
+
+  const saveFromUrl = `https://en.savefrom.net/1-youtube-video-downloader-782/?url=${encodedYtUrl}`;
+  const keepVidUrl = `https://keepv.id/?url=${encodedYtUrl}`;
 
   overlay.innerHTML = `
-    <div class="modal-card" style="max-width: 560px;">
+    <div class="modal-card" style="max-width: 520px;">
       <button type="button" class="modal-close-btn" id="modalCloseBtn" aria-label="Close modal">×</button>
       
-      <div style="margin-block-end: 1rem;">
-        <span class="quality-badge badge-1080p" style="margin-bottom: 0.5rem;">READY TO DOWNLOAD</span>
+      <div style="margin-block-end: 1.25rem;">
+        <span class="quality-badge badge-1080p" style="margin-bottom: 0.5rem; background: #10b981; color: #fff;">
+          DIRECT DOWNLOAD
+        </span>
         <h3 style="font-size: 1.25rem; font-weight: 700; margin-top: 0.5rem;">${displayTitle}</h3>
-        <p style="font-size: 0.875rem; color: var(--text-secondary); margin-top: 0.25rem;">${videoTitle}</p>
+        <p style="font-size: 0.85rem; color: var(--text-secondary); margin-top: 0.25rem; word-break: break-word;">${videoTitle}</p>
       </div>
 
-      <!-- Live Stream Conversion Frame -->
-      <div style="background: var(--bg-tertiary); border: 1px solid var(--border-strong); border-radius: var(--radius-md); padding: 0.75rem; margin-block: 1rem;">
-        <p style="font-size: 0.8rem; font-weight: 600; color: var(--accent-red); margin-bottom: 0.5rem; text-transform: uppercase;">
-          Server 1: High-Speed Instant Converter
-        </p>
-        <iframe src="${saveNowUrl}" class="modal-server-widget" allowtransparency="true" scrolling="no"></iframe>
-      </div>
+      <div style="background: var(--bg-tertiary); border: 1px solid var(--border-strong); border-radius: var(--radius-md); padding: 1.25rem; margin-block: 1rem; text-align: left;">
+        <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+          
+          <button type="button" onclick="triggerDirectDownload('${streamEndpoint}', '${filename}', '${displayTitle}')" class="btn-download-action" style="width: 100%; justify-content: center; height: 52px; font-size: 1rem; cursor: pointer; border: none;">
+            <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+            ⚡ Start Direct Download (${filename})
+          </button>
 
-      <!-- Direct Fallback & Alternative Mirrors -->
-      <div style="margin-top: 1.25rem; text-align: left;">
-        <p style="font-size: 0.825rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; margin-bottom: 0.5rem;">
-          Alternative 1-Click Fast Mirrors:
-        </p>
-        <div class="modal-mirror-grid">
-          <a href="${directLoaderUrl}" target="_blank" rel="noopener noreferrer" class="mirror-btn" style="background: var(--accent-gradient); color: #fff; border: none;">
-            ⚡ Direct Stream Gateway
-          </a>
-          <a href="${tenDownloaderUrl}" target="_blank" rel="noopener noreferrer" class="mirror-btn">
-            🎬 10Downloader Mirror
-          </a>
-          <a href="${y2metaUrl}" target="_blank" rel="noopener noreferrer" class="mirror-btn">
-            🎵 Y2Meta Downloader
-          </a>
-          <a href="${ssYoutubeUrl}" target="_blank" rel="noopener noreferrer" class="mirror-btn">
-            📺 SSYouTube Mirror
-          </a>
+          <p style="font-size: 0.775rem; color: var(--text-muted); text-align: center; margin: 0;">
+            Direct download streams straight into your browser with zero redirects, zero ads, and zero popups.
+          </p>
+
+          <div style="border-top: 1px solid var(--border-subtle); margin-top: 0.5rem; padding-top: 0.75rem;">
+            <p style="font-size: 0.75rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; margin-bottom: 0.5rem;">
+              Alternative Ad-Free Mirrors (Optional):
+            </p>
+            <div style="display: flex; gap: 0.5rem;">
+              <a href="${saveFromUrl}" target="_blank" rel="noopener noreferrer" class="mirror-btn" style="flex: 1; justify-content: center; font-size: 0.825rem; padding: 0.6rem;">
+                SaveFrom Mirror
+              </a>
+              <a href="${keepVidUrl}" target="_blank" rel="noopener noreferrer" class="mirror-btn" style="flex: 1; justify-content: center; font-size: 0.825rem; padding: 0.6rem;">
+                KeepVid Mirror
+              </a>
+            </div>
+          </div>
+
         </div>
       </div>
     </div>
@@ -446,6 +660,78 @@ function openDownloadModal(videoId, videoTitle, displayTitle, formatParam) {
     });
   }
 }
+
+function openBackendConfigModal(e) {
+  if (e) e.preventDefault();
+  let overlay = document.getElementById('modalOverlay');
+  if (!overlay) return;
+
+  const currentApi = localStorage.getItem('ytmate_backend_api') || '';
+
+  overlay.innerHTML = `
+    <div class="modal-card" style="max-width: 500px; text-align: left;">
+      <button type="button" class="modal-close-btn" id="modalCloseBtn" aria-label="Close modal">×</button>
+      
+      <h3 style="font-size: 1.25rem; font-weight: 700; margin-bottom: 0.5rem;">Direct Streaming Backend Setup</h3>
+      <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 1rem;">
+        Direct downloading without redirects requires a streaming server (which runs <code style="color:var(--primary)">yt-dlp</code> to bypass YouTube restrictions).
+      </p>
+
+      <form id="backendConfigForm" onsubmit="saveBackendConfig(event)">
+        <label style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem;">
+          Custom Backend API URL (e.g. Render, Railway, or VPS):
+        </label>
+        <input type="url" id="backendApiInput" value="${currentApi}" placeholder="https://your-api.onrender.com" style="width: 100%; padding: 0.75rem 1rem; border-radius: var(--radius-sm); border: 1px solid var(--border-strong); background: var(--bg-tertiary); color: var(--text-primary); margin-bottom: 1rem;">
+
+        <div style="display: flex; gap: 0.75rem;">
+          <button type="submit" class="btn-download-action" style="flex: 1; height: 44px; font-size: 0.9rem; border: none; cursor: pointer;">
+            Save & Connect
+          </button>
+          <button type="button" onclick="clearBackendConfig()" class="mirror-btn" style="padding: 0 1rem; height: 44px; font-size: 0.9rem; cursor: pointer;">
+            Reset Local
+          </button>
+        </div>
+      </form>
+    </div>
+  `;
+
+  overlay.classList.add('active');
+
+  const closeBtn = document.getElementById('modalCloseBtn');
+  if (closeBtn) {
+    closeBtn.addEventListener('click', () => {
+      overlay.classList.remove('active');
+    });
+  }
+}
+
+window.saveBackendConfig = function(e) {
+  e.preventDefault();
+  const input = document.getElementById('backendApiInput');
+  if (input) {
+    const val = input.value.trim().replace(/\/+$/, '');
+    if (val) {
+      localStorage.setItem('ytmate_backend_api', val);
+      backendApiUrl = val;
+      showToast('Backend API configured! Testing connection...', 'info');
+    } else {
+      localStorage.removeItem('ytmate_backend_api');
+      backendApiUrl = '';
+    }
+    const overlay = document.getElementById('modalOverlay');
+    if (overlay) overlay.classList.remove('active');
+    checkBackendStatus();
+  }
+};
+
+window.clearBackendConfig = function() {
+  localStorage.removeItem('ytmate_backend_api');
+  backendApiUrl = '';
+  const overlay = document.getElementById('modalOverlay');
+  if (overlay) overlay.classList.remove('active');
+  showToast('Reset to local backend.', 'info');
+  checkBackendStatus();
+};
 
 function initModalListeners() {
   const overlay = document.getElementById('modalOverlay');
@@ -465,7 +751,7 @@ function initModalListeners() {
 }
 
 /* ==========================================================================
-   Helper Utilities: Toast & Status Messages
+   Helper Utilities
    ========================================================================== */
 function showStatus(msg, type = 'error') {
   const statusMsg = document.getElementById('statusMessage');
@@ -533,5 +819,5 @@ function showToast(message, type = 'info') {
     toast.style.transform = 'translateY(10px)';
     toast.style.transition = 'all 0.3s ease';
     setTimeout(() => toast.remove(), 300);
-  }, 3500);
+  }, 4000);
 }

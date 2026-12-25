@@ -95,11 +95,6 @@
   <main id="main-content">
     <section class="hero-section">
       <div class="container">
-        <div class="hero-pill">
-          <svg width="14" height="14" fill="currentColor" viewBox="0 0 24 24"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
-          FAST & FREE YOUTUBE DOWNLOADER & HELPER
-        </div>
-
         <h1 class="hero-title">
           Download YouTube Videos & MP3 in <span class="gradient-text">All Resolutions</span>
         </h1>
@@ -125,7 +120,6 @@
                   placeholder="Paste YouTube link here (e.g., https://www.youtube.com/watch?v=...)" 
                   required 
                   autocomplete="off"
-                  aria-describedby="url-helper"
                 >
                 <div class="input-action-btns">
                   <button type="button" id="btnClear" class="btn-clear" aria-label="Clear input">Clear</button>
@@ -138,13 +132,6 @@
               </button>
             </form>
           </search>
-
-          <div id="url-helper" class="quick-samples">
-            <span>Quick test:</span>
-            <button type="button" class="sample-pill" data-url="https://www.youtube.com/watch?v=dQw4w9WgXcQ">🎵 Music Video</button>
-            <button type="button" class="sample-pill" data-url="https://www.youtube.com/watch?v=LXb3EKWsInQ">🖥️ 4K HDR Demo</button>
-            <button type="button" class="sample-pill" data-url="https://www.youtube.com/shorts/5v18Q3oM0Cg">⚡ YouTube Shorts</button>
-          </div>
 
           <div id="statusMessage" class="status-message" role="alert"></div>
         </div>
@@ -181,60 +168,13 @@
                 <tr>
                   <th>Resolution</th>
                   <th>Format</th>
-                  <th>Bitrate / FPS</th>
-                  <th>Est. Size</th>
+                  <th>Size</th>
                   <th>Action</th>
                 </tr>
               </thead>
               <tbody>
                 <tr>
-                  <td><span class="quality-badge badge-8k">8K Ultra HD</span> 4320p</td>
-                  <td>MP4 / WebM</td>
-                  <td>60 FPS HDR</td>
-                  <td>~1.45 GB</td>
-                  <td><button class="btn-table-download" data-format="mp4" data-quality="8K_4320p">Download</button></td>
-                </tr>
-                <tr>
-                  <td><span class="quality-badge badge-4k">4K Ultra HD</span> 2160p</td>
-                  <td>MP4</td>
-                  <td>60 FPS HDR</td>
-                  <td>~720 MB</td>
-                  <td><button class="btn-table-download" data-format="mp4" data-quality="4K_2160p">Download</button></td>
-                </tr>
-                <tr>
-                  <td><span class="quality-badge badge-2k">2K Quad HD</span> 1440p</td>
-                  <td>MP4</td>
-                  <td>60 FPS</td>
-                  <td>~360 MB</td>
-                  <td><button class="btn-table-download" data-format="mp4" data-quality="2K_1440p">Download</button></td>
-                </tr>
-                <tr>
-                  <td><span class="quality-badge badge-1080p">1080p Full HD</span></td>
-                  <td>MP4</td>
-                  <td>High Bitrate (60 FPS)</td>
-                  <td>~165 MB</td>
-                  <td><button class="btn-table-download" data-format="mp4" data-quality="1080p_FHD">Download</button></td>
-                </tr>
-                <tr>
-                  <td><span class="quality-badge badge-720p">720p HD</span></td>
-                  <td>MP4</td>
-                  <td>Standard HD</td>
-                  <td>~85 MB</td>
-                  <td><button class="btn-table-download" data-format="mp4" data-quality="720p_HD">Download</button></td>
-                </tr>
-                <tr>
-                  <td><span class="quality-badge badge-sd">480p Medium</span></td>
-                  <td>MP4</td>
-                  <td>Standard</td>
-                  <td>~45 MB</td>
-                  <td><button class="btn-table-download" data-format="mp4" data-quality="480p">Download</button></td>
-                </tr>
-                <tr>
-                  <td><span class="quality-badge badge-sd">360p Compact</span></td>
-                  <td>MP4</td>
-                  <td>Low Data</td>
-                  <td>~22 MB</td>
-                  <td><button class="btn-table-download" data-format="mp4" data-quality="360p">Download</button></td>
+                  <td colspan="4" style="text-align:center;padding:1.25rem;color:#64748b;">Paste a YouTube link above to see available resolutions and exact file sizes.</td>
                 </tr>
               </tbody>
             </table>
@@ -731,10 +671,132 @@
       <div class="footer-bottom">
         <p>© 2026 YTmate (ytmate.online). All rights reserved.</p>
         <p>Disclaimer: YTmate is not affiliated with YouTube or Google LLC. For personal and fair use only.</p>
+        <p style="margin-top: 0.5rem;">
+          <button type="button" id="openCookiesModalBtn" style="background:none;border:none;color:inherit;opacity:0.65;font-size:0.8rem;text-decoration:underline;cursor:pointer;padding:0;">
+            Update Cookies
+          </button>
+        </p>
       </div>
     </div>
   </footer>
 
-  <script src="js/app.js"></script>
+  <!-- Admin Cookies Upload Modal -->
+  <div id="cookiesModal" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,0.65);align-items:center;justify-content:center;padding:1rem;">
+    <div style="background:#fff;color:#0f172a;border-radius:14px;max-width:460px;width:100%;padding:1.25rem 1.5rem;box-shadow:0 20px 50px rgba(0,0,0,0.25);font-family:inherit;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.75rem;">
+        <h3 style="margin:0;font-size:1.1rem;">Update Server Cookies</h3>
+        <button type="button" id="closeCookiesModalBtn" aria-label="Close" style="background:none;border:none;font-size:1.4rem;line-height:1;cursor:pointer;color:#64748b;">&times;</button>
+      </div>
+      <p id="cookiesCurrentStatus" style="margin:0 0 0.85rem;font-size:0.85rem;color:#475569;">Checking status...</p>
+      <label style="display:block;font-size:0.85rem;font-weight:600;margin-bottom:0.25rem;">Admin Key</label>
+      <input type="password" id="cookiesAdminKey" placeholder="Enter COOKIES_ADMIN_KEY" style="width:100%;box-sizing:border-box;padding:0.55rem 0.7rem;border:1px solid #cbd5e1;border-radius:8px;margin-bottom:0.75rem;font-size:0.9rem;">
+      <label style="display:block;font-size:0.85rem;font-weight:600;margin-bottom:0.25rem;">Select <code>cookies.txt</code> file</label>
+      <input type="file" id="cookiesFileInput" accept=".txt,text/plain" style="width:100%;margin-bottom:0.75rem;font-size:0.85rem;">
+      <p id="cookiesUploadMsg" style="margin:0 0 0.75rem;font-size:0.85rem;min-height:1.1em;"></p>
+      <div style="display:flex;justify-content:flex-end;gap:0.5rem;">
+        <button type="button" id="cancelCookiesBtn" style="padding:0.5rem 0.9rem;border:1px solid #cbd5e1;background:#fff;border-radius:8px;cursor:pointer;font-size:0.88rem;">Cancel</button>
+        <button type="button" id="uploadCookiesBtn" style="padding:0.5rem 1rem;border:none;background:#e11d48;color:#fff;border-radius:8px;cursor:pointer;font-weight:600;font-size:0.88rem;">Upload Cookies</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const modal = document.getElementById('cookiesModal');
+      const openBtn = document.getElementById('openCookiesModalBtn');
+      const closeBtn = document.getElementById('closeCookiesModalBtn');
+      const cancelBtn = document.getElementById('cancelCookiesBtn');
+      const uploadBtn = document.getElementById('uploadCookiesBtn');
+      const statusEl = document.getElementById('cookiesCurrentStatus');
+      const msgEl = document.getElementById('cookiesUploadMsg');
+      const keyInput = document.getElementById('cookiesAdminKey');
+      const fileInput = document.getElementById('cookiesFileInput');
+
+      function getApiBase() {
+        const custom = localStorage.getItem('ytmate_backend_api');
+        if (custom) return custom.replace(/\/+$/, '');
+        return (typeof backendApiUrl === 'string' && backendApiUrl) ? backendApiUrl.replace(/\/+$/, '') : '';
+      }
+
+      async function refreshStatus() {
+        statusEl.textContent = 'Checking status...';
+        try {
+          const res = await fetch(getApiBase() + '/api/cookies/status');
+          const data = await res.json();
+          if (!data.configured) {
+            statusEl.textContent = 'Upload disabled: set COOKIES_ADMIN_KEY on the server.';
+          } else if (data.exists) {
+            const when = data.updatedAt ? new Date(data.updatedAt).toLocaleString() : 'unknown';
+            statusEl.textContent = 'Active cookies.txt (' + data.size + ' bytes) · Updated: ' + when;
+          } else {
+            statusEl.textContent = 'No cookies.txt found on server.';
+          }
+        } catch (err) {
+          statusEl.textContent = 'Could not reach server cookies status.';
+        }
+      }
+
+      function openModal() {
+        msgEl.textContent = '';
+        fileInput.value = '';
+        modal.style.display = 'flex';
+        refreshStatus();
+      }
+      function closeModal() {
+        modal.style.display = 'none';
+      }
+
+      openBtn.addEventListener('click', openModal);
+      closeBtn.addEventListener('click', closeModal);
+      cancelBtn.addEventListener('click', closeModal);
+      modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
+
+      uploadBtn.addEventListener('click', async () => {
+        const adminKey = keyInput.value.trim();
+        const file = fileInput.files && fileInput.files[0];
+        if (!adminKey) {
+          msgEl.style.color = '#b91c1c';
+          msgEl.textContent = 'Please enter the admin key.';
+          return;
+        }
+        if (!file) {
+          msgEl.style.color = '#b91c1c';
+          msgEl.textContent = 'Please select a cookies.txt file.';
+          return;
+        }
+
+        uploadBtn.disabled = true;
+        msgEl.style.color = '#475569';
+        msgEl.textContent = 'Uploading...';
+        try {
+          const content = await file.text();
+          const res = await fetch(getApiBase() + '/api/cookies', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Admin-Key': adminKey
+            },
+            body: JSON.stringify({ content })
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            msgEl.style.color = '#b91c1c';
+            msgEl.textContent = data.error || 'Upload failed.';
+          } else {
+            msgEl.style.color = '#15803d';
+            msgEl.textContent = 'Cookies updated (' + data.size + ' bytes).';
+            refreshStatus();
+          }
+        } catch (err) {
+          msgEl.style.color = '#b91c1c';
+          msgEl.textContent = 'Network error while uploading cookies.';
+        } finally {
+          uploadBtn.disabled = false;
+        }
+      });
+    })();
+  </script>
+
+  <script src="js/app.js?v=3.5.0"></script>
 </body>
 </html>

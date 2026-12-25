@@ -3,7 +3,7 @@
 **Live Domain:** [https://ytmate.online/](https://ytmate.online/)  
 **Repository:** [https://github.com/shilwantr/ytmate.git](https://github.com/shilwantr/ytmate.git)
 
-YTmate is a high-performance, modern, accessible web application designed to download YouTube videos in all resolutions (8K, 4K, 2K, 1080p Full HD, 720p HD, 480p) and extract studio-grade MP3 audio (320 kbps, 256 kbps, 192 kbps), lossless M4A/AAC, WAV, YouTube Shorts, and thumbnails.
+YTmate is a high-performance, modern, accessible web application designed to download YouTube videos in all resolutions (8K, 4K, 2K, 1080p Full HD, 720p HD, 480p) and extract studio-grade MP3 audio (320 kbps, 256 kbps, 192 kbps), lossless M4rdpA/AAC, WAV, YouTube Shorts, and thumbnails.
 
 ---
 
